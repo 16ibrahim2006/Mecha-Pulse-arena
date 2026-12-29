@@ -1,0 +1,26 @@
+{
+  "name": "Mecha Pulse: Arena",
+  "short_name": "Mecha Pulse",
+  "description": "Deterministic real-time squad RPG auto-battler with 11 mecha heroes, 21 Tier 1 & Tier 2 items, 3 arenas, and 6-slot training dummy editor.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
