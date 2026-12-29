@@ -1142,6 +1142,10 @@ body.battle-mode .unit-card:not(.enemy-card) .mini-btn.skill-ready {
 }
 
 </style>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
 </head>
 <body>
 
@@ -1473,6 +1477,9 @@ body.battle-mode .unit-card:not(.enemy-card) .mini-btn.skill-ready {
       </button>
       <button class="btn danger" id="btn-settings-exit" style="width:100%; justify-content:center; padding:10px 14px; display:none; border-color:rgba(239,68,68,0.5); color:#fca5a5;">
         ← Keluar ke Lobby
+      </button>
+      <button class="btn" id="btn-settings-reset" style="width:100%; justify-content:center; padding:8px 14px; font-size:11px; border-color:rgba(248,113,113,0.35); color:#fca5a5;">
+        🗑 Reset Progress Tersimpan
       </button>
     </div>
   </div>
@@ -3846,7 +3853,91 @@ body.battle-mode .unit-card:not(.enemy-card) .mini-btn.skill-ready {
     state.roster.forEach(h => syncHeroMaxHp(h, true));
     drawHand(); renderLobby(); requestAnimationFrame(tick);
   });
+
+  // --- AUTO SAVE / LOAD (localStorage) ---
+  const SAVE_KEY = 'mecha_pulse_save_v1';
+  function saveProgress() {
+    try {
+      const payload = {
+        v: 1,
+        heroCoin: state.heroCoin || 0,
+        ownedHeroIds: state.roster.filter(h => h.owned).map(h => h.id),
+        activeTeamIds: state.activeTeamIds.slice(0, 6),
+        ownedModuleIds: [...(state.ownedModuleIds || [])],
+        activeDeckIds: [...(state.activeDeckIds || [])],
+        arena2Unlocked: !!state.arena2Unlocked,
+        arena3Unlocked: !!state.arena3Unlocked,
+        lastRun: state.lastRun || null,
+        muted: !!muted,
+        autoSkill: !!state.autoSkill,
+        autoPickModule: !!state.autoPickModule,
+        trainingCfg: state.trainingCfg || null
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return;
+      if (typeof p.heroCoin === 'number' && Number.isFinite(p.heroCoin)) state.heroCoin = Math.max(0, Math.floor(p.heroCoin));
+      if (Array.isArray(p.ownedHeroIds)) {
+        const ownedSet = new Set(p.ownedHeroIds);
+        state.roster.forEach(h => { if (ownedSet.has(h.id)) h.owned = true; });
+      }
+      if (Array.isArray(p.activeTeamIds) && p.activeTeamIds.length > 0) {
+        const valid = p.activeTeamIds.filter(id => state.roster.some(h => h.id === id && h.owned)).slice(0, 6);
+        if (valid.length > 0) state.activeTeamIds = valid;
+      }
+      if (Array.isArray(p.ownedModuleIds) && p.ownedModuleIds.length > 0) {
+        const validMods = p.ownedModuleIds.filter(id => CARD_POOL.some(c => c.id === id));
+        if (validMods.length > 0) state.ownedModuleIds = validMods;
+      }
+      if (Array.isArray(p.activeDeckIds) && p.activeDeckIds.length > 0) {
+        const validDeck = p.activeDeckIds.filter(id => state.ownedModuleIds.includes(id));
+        if (validDeck.length > 0) state.activeDeckIds = validDeck;
+      }
+      if (typeof p.arena2Unlocked === 'boolean') state.arena2Unlocked = p.arena2Unlocked;
+      if (typeof p.arena3Unlocked === 'boolean') state.arena3Unlocked = p.arena3Unlocked;
+      if (p.lastRun && typeof p.lastRun === 'object') state.lastRun = p.lastRun;
+      if (typeof p.muted === 'boolean') muted = p.muted;
+      if (typeof p.autoSkill === 'boolean') state.autoSkill = p.autoSkill;
+      if (typeof p.autoPickModule === 'boolean') state.autoPickModule = p.autoPickModule;
+      if (p.trainingCfg && Array.isArray(p.trainingCfg.slots) && p.trainingCfg.slots.length === 6) {
+        state.trainingCfg = p.trainingCfg;
+      }
+    } catch (_) {}
+  }
+  loadProgress();
+  if (typeof renderLobby === 'function') renderLobby();
+  setInterval(saveProgress, 2500);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
+  window.addEventListener('pagehide', saveProgress);
+  window.addEventListener('beforeunload', saveProgress);
+  const _resetBtn = document.getElementById('btn-settings-reset');
+  let _resetArmed = false, _resetTimer = null;
+  if (_resetBtn) _resetBtn.addEventListener('click', () => {
+    if (!_resetArmed) {
+      _resetArmed = true;
+      _resetBtn.textContent = '⚠️ Ketuk lagi untuk hapus semua progress';
+      clearTimeout(_resetTimer);
+      _resetTimer = setTimeout(() => { _resetArmed = false; _resetBtn.textContent = '🗑 Reset Progress Tersimpan'; }, 4000);
+      return;
+    }
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    location.reload();
+  });
+
 })();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 </script>
 </body>
 </html>
